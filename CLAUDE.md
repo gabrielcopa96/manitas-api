@@ -5,47 +5,40 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-# Install dependencies
-npm install
+# Run development server
+go run ./cmd/api
 
-# Development server (watch mode)
-npm run start:dev
+# Build binary
+go build -o bin/api ./cmd/api
 
-# Build
-npm run build
+# Run tests
+go test ./...
 
-# Run unit tests
-npm run test
+# Run a single package's tests
+go test ./internal/handler/...
 
-# Run a single test file
-npx jest src/app.controller.spec.ts
+# Lint / vet
+go vet ./...
 
-# Run tests in watch mode
-npm run test:watch
-
-# Run e2e tests
-npm run test:e2e
-
-# Lint (auto-fix)
-npm run lint
-
-# Format
-npm run format
+# Tidy dependencies
+go mod tidy
 ```
 
 ## Architecture
 
-This is a **NestJS 11** REST API using TypeScript, structured around NestJS's module system.
+This is a **Go REST API** using **Gin** as the HTTP framework.
 
-**Core pattern:** Each feature is organized as a NestJS module containing a controller (routing), service (business logic), and optionally a module file wiring them together. `AppModule` in `src/app.module.ts` is the root module that imports all feature modules.
+**Entry point:** `cmd/api/main.go` — initializes the Gin router, registers routes, and starts the server on `PORT` (default 3000).
 
-**Entry point:** `src/main.ts` — bootstraps `AppModule` and listens on `process.env.PORT` (default 3000).
+**Core pattern:** Business logic lives in `internal/`, organized by domain. Each subdirectory typically holds handlers (HTTP layer) and, as the project grows, services (business logic) and repositories (data access). Nothing inside `internal/` is importable from outside the module.
 
-**Test layout:** Unit tests (`.spec.ts`) live alongside their source files in `src/`. E2e tests live in `test/` and use a separate Jest config (`test/jest-e2e.json`). The root Jest config (in `package.json`) only picks up `src/**/*.spec.ts`.
+**Adding a new feature:**
+1. Create `internal/<domain>/handler.go` with Gin handler functions.
+2. Register its routes in `cmd/api/main.go` (or extract to a `router` package when routes grow).
 
-## Code Conventions
+## Conventions
 
-- **Prettier:** single quotes, trailing commas everywhere
-- **ESLint:** `@typescript-eslint/no-explicit-any` is disabled; floating promises and unsafe arguments are warnings (not errors)
-- **TypeScript:** `noImplicitAny` is off; `strictNullChecks` is on; targets ES2023 with `emitDecoratorMetadata` (required for NestJS DI)
-- **Module resolution:** `nodenext` — use explicit file extensions when importing local modules if needed
+- Module path: `github.com/gabrielcopa96/manitas-api`
+- Go 1.25
+- Handlers receive `*gin.Context` and respond via `c.JSON(...)` — no raw `http.ResponseWriter`
+- Environment config via `os.Getenv`; no config library unless complexity warrants it
